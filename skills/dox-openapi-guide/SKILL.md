@@ -291,6 +291,7 @@ OpenApiResponse? page = server.handle('/docs'); // also /openapi.json, /openapi.
 ```
 
 - A schema can be a JSON Schema `Map`, a `dox_validation` schema, or any object with `toJsonSchema()`.
+- A `:id` in a path becomes `{id}`. For a Dox path with a literal `:`, pass `colonParams: false`: `docs.route('POST', '/books:search', colonParams: false)`. `ApiDoc.has`, `RouteDoc` and `PathConverter.path` take the same option (default `true`).
 - `DoxRouteAdapter().addTo(docs, routes)` adds a basic entry for each route you did not describe.
 - `OpenApiServer.handle` returns `null` for other paths. Send `page.body` with the header `Content-Type: page.contentType`.
 
