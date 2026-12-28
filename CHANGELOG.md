@@ -1,3 +1,8 @@
+## 3.3.0
+
+- The code does not change. The version goes up with Dox 3.3.
+- The agent skill shows the `colonParams` option.
+
 ## 3.2.1
 
 - Fix: a `:` in a Dox route path became a param. `/books:search` showed as `/books{search}`. Now `DoxRouteAdapter` and `OpenApiRegistry.find()` keep it. `PathConverter.path`, `RouteDoc`, `ApiDoc.route` and `ApiDoc.has` take a new `colonParams` option (default `true`, so hand-written `:id` paths still work). Pass `colonParams: false` for a path from a real Dox route.
