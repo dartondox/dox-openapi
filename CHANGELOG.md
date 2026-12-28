@@ -1,6 +1,7 @@
 ## Unreleased
 
-- New: `OpenApiRegistry.find()` accepts `null` as the function name. Then it finds the docs of a route by the HTTP method and the full path. If more than one method fits, it returns `null`.
+- New: `OpenApiRegistry.find()` accepts `null` as the function name. Then it finds the docs of a route by the HTTP method and the path. If more than one method fits, it returns `null`.
+- New: `OpenApiRouteBinding.fullPath`. It is `true` when `dox_builder` knows all of the path of a route call. A search without a function name uses only these route calls.
 
 ## 3.3.0
 

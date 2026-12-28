@@ -80,8 +80,17 @@ class OpenApiRouteBinding {
   /// The operation id, `Class.method`.
   final String operation;
 
+  /// True when [path] is all of the path. False when a prefix that the
+  /// builder does not know can come before it.
+  final bool fullPath;
+
   /// Creates a binding.
-  const OpenApiRouteBinding(this.method, this.path, this.operation);
+  const OpenApiRouteBinding(
+    this.method,
+    this.path,
+    this.operation, {
+    this.fullPath = false,
+  });
 }
 
 /// A login scheme from `@Security` on a middleware class.
@@ -132,9 +141,9 @@ class OpenApiRegistry {
   /// same name and argument types wins. Else it returns null.
   ///
   /// Pass null as [functionName] when the compiler does not give the name.
-  /// Then the HTTP method and the full path find the docs. A route call
-  /// with only the same path end must also have the class [controller].
-  /// When more than one method fits, it returns null, never a guess.
+  /// Then the HTTP method and the path find the docs, and only a route
+  /// call with [OpenApiRouteBinding.fullPath] matches. When more than one
+  /// method fits, it returns null, never a guess.
   OpenApiOperation? find(
     String httpMethod,
     String path,
@@ -181,7 +190,7 @@ class OpenApiRegistry {
   /// The docs of a route whose function name is not known.
   ///
   /// [controller] and [types] can also be wrong here (an obfuscated build
-  /// scrambles them), so for a full path they only choose between methods.
+  /// scrambles them), so they only choose between methods.
   OpenApiOperation? _findByPath(
     _RegistryIndex index,
     String method,
@@ -189,29 +198,15 @@ class OpenApiRegistry {
     List<String> types,
     String? controller,
   ) {
-    Set<OpenApiOperation> exact = <OpenApiOperation>{};
-    Set<OpenApiOperation> longest = <OpenApiOperation>{};
-    int length = 0;
+    Set<OpenApiOperation> found = <OpenApiOperation>{};
     for (_IndexedBinding entry in index.bindingsOf(method)) {
-      String? bindingPath = entry.path;
+      if (!entry.binding.fullPath || entry.path != path) continue;
       OpenApiOperation? op = index.byId[entry.binding.operation];
-      if (bindingPath == null || op == null) continue;
-      if (path == bindingPath) {
-        exact.add(op);
-      } else if (op.controller == controller && _endsWith(path, bindingPath)) {
-        if (bindingPath.length > length) {
-          longest.clear();
-          length = bindingPath.length;
-        }
-        if (bindingPath.length == length) longest.add(op);
-      }
+      if (op != null) found.add(op);
     }
-    Iterable<OpenApiOperation> left = exact.isEmpty ? longest : exact;
-    if (left.length > 1) {
-      left = left.where(
-        (OpenApiOperation op) =>
-            controller == null || op.controller == controller,
-      );
+    Iterable<OpenApiOperation> left = found;
+    if (left.length > 1 && controller != null) {
+      left = left.where((OpenApiOperation op) => op.controller == controller);
     }
     if (left.length > 1) {
       left = left.where((OpenApiOperation op) => _sameTypes(op, types));

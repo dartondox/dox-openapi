@@ -248,12 +248,32 @@ void main() {
           ),
         ],
         routes: <OpenApiRouteBinding>[
-          OpenApiRouteBinding('POST', 'api/login', 'AuthController.login'),
-          OpenApiRouteBinding('POST', '/login', 'WebAuthController.login'),
+          OpenApiRouteBinding(
+            'POST',
+            'api/login',
+            'AuthController.login',
+            fullPath: true,
+          ),
+          OpenApiRouteBinding(
+            'POST',
+            '/login',
+            'WebAuthController.login',
+            fullPath: true,
+          ),
           OpenApiRouteBinding('GET', null, 'AuthController.login'),
           // the same path on two domains
-          OpenApiRouteBinding('PUT', '/both', 'AuthController.login'),
-          OpenApiRouteBinding('PUT', '/both', 'WebAuthController.login'),
+          OpenApiRouteBinding(
+            'PUT',
+            '/both',
+            'AuthController.login',
+            fullPath: true,
+          ),
+          OpenApiRouteBinding(
+            'PUT',
+            '/both',
+            'WebAuthController.login',
+            fullPath: true,
+          ),
         ],
       );
 
@@ -280,11 +300,28 @@ void main() {
         );
       });
 
-      test('the same path end is not enough', () {
+      test('the same path end is not enough, also with the class', () {
         expect(find('POST', '/admin/login'), isNull);
         expect(
           find('POST', '/admin/login', controller: 'WebAuthController'),
-          'WebAuthController.login',
+          isNull,
+        );
+      });
+
+      test('a path that can miss a prefix never matches', () {
+        const OpenApiRegistry unsure = OpenApiRegistry(
+          operations: <OpenApiOperation>[
+            OpenApiOperation(controller: 'UserController', method: 'index'),
+          ],
+          routes: <OpenApiRouteBinding>[
+            // `Route.get('/', ...)` of a group in an unknown place
+            OpenApiRouteBinding('GET', '/', 'UserController.index'),
+          ],
+        );
+        expect(unsure.find('GET', '/', null, <String>[]), isNull);
+        expect(
+          unsure.find('GET', '/', 'index', <String>[])?.id,
+          'UserController.index',
         );
       });
 
