@@ -130,10 +130,15 @@ class OpenApiRegistry {
   /// A route call with the same HTTP method, a path that ends the same
   /// way and the same method name wins. Else a single method with the
   /// same name and argument types wins. Else it returns null.
+  ///
+  /// Pass null as [functionName] when the compiler does not give the name.
+  /// Then the HTTP method and the full path find the docs. A route call
+  /// with only the same path end must also have the class [controller].
+  /// When more than one method fits, it returns null, never a guess.
   OpenApiOperation? find(
     String httpMethod,
     String path,
-    String functionName,
+    String? functionName,
     List<String> argumentTypes, {
     String? controller,
   }) {
@@ -141,6 +146,9 @@ class OpenApiRegistry {
     String method = httpMethod.toUpperCase();
     // A route path comes from Dox, where a `:` is not a param.
     String openApiPath = PathConverter.path(path, colonParams: false);
+    if (functionName == null) {
+      return _findByPath(index, method, openApiPath, argumentTypes, controller);
+    }
     OpenApiRouteBinding? best;
     int bestLength = 0;
     for (_IndexedBinding entry in index.bindingsFor(method, functionName)) {
@@ -168,6 +176,47 @@ class OpenApiRegistry {
       found = op;
     }
     return found;
+  }
+
+  /// The docs of a route whose function name is not known.
+  ///
+  /// [controller] and [types] can also be wrong here (an obfuscated build
+  /// scrambles them), so for a full path they only choose between methods.
+  OpenApiOperation? _findByPath(
+    _RegistryIndex index,
+    String method,
+    String path,
+    List<String> types,
+    String? controller,
+  ) {
+    Set<OpenApiOperation> exact = <OpenApiOperation>{};
+    Set<OpenApiOperation> longest = <OpenApiOperation>{};
+    int length = 0;
+    for (_IndexedBinding entry in index.bindingsOf(method)) {
+      String? bindingPath = entry.path;
+      OpenApiOperation? op = index.byId[entry.binding.operation];
+      if (bindingPath == null || op == null) continue;
+      if (path == bindingPath) {
+        exact.add(op);
+      } else if (op.controller == controller && _endsWith(path, bindingPath)) {
+        if (bindingPath.length > length) {
+          longest.clear();
+          length = bindingPath.length;
+        }
+        if (bindingPath.length == length) longest.add(op);
+      }
+    }
+    Iterable<OpenApiOperation> left = exact.isEmpty ? longest : exact;
+    if (left.length > 1) {
+      left = left.where(
+        (OpenApiOperation op) =>
+            controller == null || op.controller == controller,
+      );
+    }
+    if (left.length > 1) {
+      left = left.where((OpenApiOperation op) => _sameTypes(op, types));
+    }
+    return left.length == 1 ? left.first : null;
   }
 
   /// Gets the lookup index, and builds it on the first call.
@@ -236,7 +285,8 @@ class _RegistryIndex {
   final Map<String, Map<String, List<_IndexedBinding>>> _byName =
       <String, Map<String, List<_IndexedBinding>>>{};
 
-  /// All route calls by HTTP method. Used when the function name has a `.`.
+  /// All route calls by HTTP method. Used when the function name has a `.`
+  /// or is not known.
   final Map<String, List<_IndexedBinding>> _byMethod =
       <String, List<_IndexedBinding>>{};
 
@@ -280,9 +330,14 @@ class _RegistryIndex {
   /// match `A.b.show`, so then all route calls of the method are checked.
   List<_IndexedBinding> bindingsFor(String method, String functionName) {
     if (functionName.contains('.')) {
-      return _byMethod[method] ?? const <_IndexedBinding>[];
+      return bindingsOf(method);
     }
     return _byName[method]?[functionName] ?? const <_IndexedBinding>[];
+  }
+
+  /// All route calls for [method], in list order.
+  List<_IndexedBinding> bindingsOf(String method) {
+    return _byMethod[method] ?? const <_IndexedBinding>[];
   }
 
   /// Operations with the method name [name], in list order.

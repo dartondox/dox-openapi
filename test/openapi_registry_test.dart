@@ -232,5 +232,74 @@ void main() {
       // No route call for this path end, and many `show` methods: none.
       expect(big.find('GET', '/nope', 'show', <String>[]), isNull);
     });
+
+    group('without a function name |', () {
+      const OpenApiRegistry paths = OpenApiRegistry(
+        operations: <OpenApiOperation>[
+          OpenApiOperation(
+            controller: 'AuthController',
+            method: 'login',
+            argumentTypes: <String>['DoxRequest'],
+          ),
+          OpenApiOperation(
+            controller: 'WebAuthController',
+            method: 'login',
+            argumentTypes: <String>['DoxRequest', 'String'],
+          ),
+        ],
+        routes: <OpenApiRouteBinding>[
+          OpenApiRouteBinding('POST', 'api/login', 'AuthController.login'),
+          OpenApiRouteBinding('POST', '/login', 'WebAuthController.login'),
+          OpenApiRouteBinding('GET', null, 'AuthController.login'),
+          // the same path on two domains
+          OpenApiRouteBinding('PUT', '/both', 'AuthController.login'),
+          OpenApiRouteBinding('PUT', '/both', 'WebAuthController.login'),
+        ],
+      );
+
+      String? find(
+        String method,
+        String path, {
+        List<String> types = const <String>[],
+        String? controller,
+      }) {
+        return paths
+            .find(method, path, null, types, controller: controller)
+            ?.id;
+      }
+
+      test('the full path finds the docs', () {
+        expect(find('POST', '/api/login'), 'AuthController.login');
+        expect(find('post', 'login/'), 'WebAuthController.login');
+      });
+
+      test('a scrambled class name does not hide a full path', () {
+        expect(
+          find('POST', '/login', types: <String>['aB'], controller: 'xY'),
+          'WebAuthController.login',
+        );
+      });
+
+      test('the same path end is not enough', () {
+        expect(find('POST', '/admin/login'), isNull);
+        expect(
+          find('POST', '/admin/login', controller: 'WebAuthController'),
+          'WebAuthController.login',
+        );
+      });
+
+      test('a route call without a plain path never matches', () {
+        expect(find('GET', '/api/login'), isNull);
+      });
+
+      test('the class or the types choose between two methods', () {
+        expect(find('PUT', '/both'), isNull);
+        expect(
+          find('PUT', '/both', controller: 'WebAuthController'),
+          'WebAuthController.login',
+        );
+        expect(find('PUT', '/both', types: request), 'AuthController.login');
+      });
+    });
   });
 }

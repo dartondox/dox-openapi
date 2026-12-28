@@ -1,3 +1,7 @@
+## Unreleased
+
+- New: `OpenApiRegistry.find()` accepts `null` as the function name. Then it finds the docs of a route by the HTTP method and the full path. If more than one method fits, it returns `null`.
+
 ## 3.3.0
 
 - The code does not change. The version goes up with Dox 3.3.
